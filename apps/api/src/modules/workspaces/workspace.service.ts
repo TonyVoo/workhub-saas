@@ -1,0 +1,71 @@
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../lib/prisma.js";
+import type { CreateWorkspaceInput } from "./workspace.schema.js";
+
+function slugify(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export async function createWorkspace(
+  userId: string,
+  input: CreateWorkspaceInput,
+) {
+  const baseSlug = slugify(input.name);
+
+  if (!baseSlug) {
+    throw new Error("INVALID_WORKSPACE_NAME");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    let slug = baseSlug;
+    let suffix = 1;
+
+    while (
+      await tx.workspace.findUnique({
+        where: { slug },
+        select: { id: true },
+      })
+    ) {
+      slug = `${baseSlug}-${suffix}`;
+      suffix += 1;
+    }
+
+    const workspace = await tx.workspace.create({
+      data: {
+        name: input.name,
+        slug,
+        members: {
+          create: {
+            userId,
+            role: "OWNER",
+          },
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        createdAt: true,
+        members: {
+          where: { userId },
+          select: { role: true },
+        },
+      },
+    });
+
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      slug: workspace.slug,
+      createdAt: workspace.createdAt,
+      role: workspace.members[0].role,
+    };
+  });
+}

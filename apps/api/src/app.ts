@@ -6,6 +6,7 @@ import { prisma } from "./lib/prisma.js";
 import authRouter from "./modules/auth/auth.routes.js";
 import cookieParser from "cookie-parser";
 import { requireAuth } from "./middleware/require-auth.js";
+import workspaceRouter from "./modules/workspaces/workspace.routes.js";
 
 const app = express();
 
@@ -54,5 +55,7 @@ app.get("/api/auth/protected", requireAuth, (req, res) => {
     user: req.user,
   });
 });
+
+app.use("/api/workspaces", workspaceRouter);
 
 export default app;
