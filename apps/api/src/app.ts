@@ -5,6 +5,7 @@ import cors from "cors";
 import { prisma } from "./lib/prisma.js";
 import authRouter from "./modules/auth/auth.routes.js";
 import cookieParser from "cookie-parser";
+import { requireAuth } from "./middleware/require-auth.js";
 
 const app = express();
 
@@ -46,5 +47,12 @@ app.get("/health/db", async (_req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+
+app.get("/api/auth/protected", requireAuth, (req, res) => {
+  return res.status(200).json({
+    message: "You are authenticated",
+    user: req.user,
+  });
+});
 
 export default app;

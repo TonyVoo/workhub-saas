@@ -7,6 +7,7 @@ import {
   getSessionUser,
   revokeSession,
 } from "./session.service.js";
+import { SESSION_COOKIE_NAME } from "./session.service.js";
 
 export async function registerController(
   req: Request,
@@ -44,9 +45,6 @@ export async function registerController(
   }
 }
 
-
-const SESSION_COOKIE = "workhub_session";
-
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
@@ -78,7 +76,7 @@ export async function loginController(
       });
     }
 
-    res.cookie(SESSION_COOKIE, resultData.session.token, {
+    res.cookie(SESSION_COOKIE_NAME, resultData.session.token, {
       ...cookieOptions,
       expires: resultData.session.expiresAt,
     });
@@ -98,7 +96,7 @@ export async function meController(
   next: NextFunction,
 ) {
   try {
-    const token = req.cookies?.[SESSION_COOKIE];
+    const token = req.cookies?.[SESSION_COOKIE_NAME];
 
     if (!token || typeof token !== "string") {
       return res.status(401).json({
@@ -109,7 +107,7 @@ export async function meController(
     const user = await getSessionUser(token);
 
     if (!user) {
-      res.clearCookie(SESSION_COOKIE, cookieOptions);
+      res.clearCookie(SESSION_COOKIE_NAME, cookieOptions);
 
       return res.status(401).json({
         error: "UNAUTHENTICATED",
@@ -128,13 +126,13 @@ export async function logoutController(
   next: NextFunction,
 ) {
   try {
-    const token = req.cookies?.[SESSION_COOKIE];
+    const token = req.cookies?.[SESSION_COOKIE_NAME];
 
     if (typeof token === "string") {
       await revokeSession(token);
     }
 
-    res.clearCookie(SESSION_COOKIE, cookieOptions);
+    res.clearCookie(SESSION_COOKIE_NAME, cookieOptions);
 
     return res.status(200).json({
       message: "Logout successful",
