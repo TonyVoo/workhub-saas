@@ -69,3 +69,40 @@ export async function createWorkspace(
     };
   });
 }
+
+export async function listUserWorkspaces(userId: string) {
+  return prisma.workspace.findMany({
+    where: {
+      members: {
+        some: {
+          userId,
+        },
+      },
+    },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      createdAt: true,
+      members: {
+        where: {
+          userId,
+        },
+        select: {
+          role: true,
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  }).then((workspaces) =>
+    workspaces.map((workspace) => ({
+      id: workspace.id,
+      name: workspace.name,
+      slug: workspace.slug,
+      createdAt: workspace.createdAt,
+      role: workspace.members[0].role,
+    })),
+  );
+}
