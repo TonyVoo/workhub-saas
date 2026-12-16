@@ -3,6 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import cors from "cors";
 import { prisma } from "./lib/prisma.js";
+import authRouter from "./modules/auth/auth.routes.js";
 
 const app = express();
 
@@ -41,5 +42,7 @@ app.get("/health/db", async (_req, res) => {
     });
   }
 });
+
+app.use("/api/auth", authRouter);
 
 export default app;
