@@ -4,6 +4,7 @@ import helmet from "helmet";
 import cors from "cors";
 import { prisma } from "./lib/prisma.js";
 import authRouter from "./modules/auth/auth.routes.js";
+import cookieParser from "cookie-parser";
 
 const app = express();
 
@@ -17,6 +18,7 @@ app.use(
 );
 
 app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
 
 app.get("/health", (_req, res) => {
   res.status(200).json({

@@ -37,6 +37,7 @@ model User {
   memberships WorkspaceMember[]
   comments    Comment[]
   activities  ActivityLog[]
+  sessions    Session[]
 }
 
 model Workspace {
@@ -136,4 +137,17 @@ model ActivityLog {
   actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique
+  userId    String   @db.Uuid
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
