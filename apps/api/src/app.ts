@@ -2,6 +2,7 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import { prisma } from "./lib/prisma.js";
 
 const app = express();
 
@@ -21,6 +22,24 @@ app.get("/health", (_req, res) => {
     status: "ok",
     service: "workhub-api"
   });
+});
+
+app.get("/health/db", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+
+    return res.status(200).json({
+      status: "ok",
+      database: "connected",
+    });
+  } catch (error) {
+    console.error("Database health check failed:", error);
+
+    return res.status(503).json({
+      status: "error",
+      database: "disconnected",
+    });
+  }
 });
 
 export default app;
