@@ -2,6 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import type { CreateWorkspaceInput } from "./workspace.schema.js";
+import type { UpdateWorkspaceInput } from "./update-workspace.schema.js";
 
 function slugify(value: string): string {
   return value
@@ -120,4 +121,24 @@ export async function getWorkspaceById(workspaceId: string) {
       updatedAt: true,
     },
   });
+}
+
+export async function updateWorkspace(
+  workspaceId: string,
+  input: UpdateWorkspaceInput
+) {
+  return prisma.workspace.update({
+    where: {
+      id: workspaceId
+    },
+    data: {
+      name: input.name
+    },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      updatedAt: true,
+    },
+  })
 }
