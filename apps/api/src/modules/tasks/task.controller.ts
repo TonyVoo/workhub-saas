@@ -25,7 +25,17 @@ export async function createTaskController(
       });
     }
 
-    const result = await createTask(workspaceId, parsed.data);
+    if (!req.user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    const result = await createTask(
+      workspaceId,
+      req.user.id,
+      parsed.data,
+    );
 
     if (!result.success) {
       if (result.reason === "PROJECT_NOT_FOUND") {
@@ -186,23 +196,34 @@ export async function updateTaskStatusController(
       });
     }
 
+    if (!req.user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    const actorId = req.user.id;
+
     const result = await updateTaskStatus(
       workspaceId,
       taskId,
+      actorId,
       parsed.data,
     );
 
-    if (!result.success && result.reason === "NOT_FOUND") {
+    if (!result.success && result.reason === "TASK_NOT_FOUND") {
       return res.status(404).json({
         error: "TASK_NOT_FOUND",
       });
     }
 
-    if (!result.success && result.reason === "INVALID_TRANSITION") {
-      return res.status(409).json({
-        error: "INVALID_STATUS_TRANSITION",
+    if (
+      !result.success &&
+      result.reason === "INVALID_STATUS_TRANSITION"
+    ) {
+      return res.status(400).json({
+        message: "Invalid task status transition",
         currentStatus: result.currentStatus,
-        requestedStatus: parsed.data.status,
       });
     }
 

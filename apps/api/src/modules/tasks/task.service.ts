@@ -1,32 +1,17 @@
 import { prisma } from "../../lib/prisma.js";
+import { createActivityLog } from "../activity/activity.service.js";
 import { canTransitionTaskStatus } from "./task-status.js";
 import type { AssignTaskInput, CreateTaskInput, ListTasksInput, UpdateTaskInput, UpdateTaskStatusInput } from "./task.schema.js";
 
 export async function createTask(
   workspaceId: string,
+  actorId: string,
   input: CreateTaskInput,
 ) {
-  const project = await prisma.project.findFirst({
-    where: {
-      id: input.projectId,
-      workspaceId,
-    },
-    select: {
-      id: true,
-    },
-  });
-
-  if (!project) {
-    return {
-      success: false as const,
-      reason: "PROJECT_NOT_FOUND" as const,
-    };
-  }
-
-  if (input.assigneeId) {
-    const assignee = await prisma.workspaceMember.findFirst({
+  return prisma.$transaction(async (tx) => {
+    const project = await tx.project.findFirst({
       where: {
-        id: input.assigneeId,
+        id: input.projectId,
         workspaceId,
       },
       select: {
@@ -34,43 +19,75 @@ export async function createTask(
       },
     });
 
-    if (!assignee) {
+    if (!project) {
       return {
         success: false as const,
-        reason: "ASSIGNEE_NOT_FOUND" as const,
+        reason: "PROJECT_NOT_FOUND" as const,
       };
     }
-  }
 
-  const task = await prisma.task.create({
-    data: {
+    if (input.assigneeId) {
+      const assignee = await tx.workspaceMember.findFirst({
+        where: {
+          id: input.assigneeId,
+          workspaceId,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!assignee) {
+        return {
+          success: false as const,
+          reason: "ASSIGNEE_NOT_FOUND" as const,
+        };
+      }
+    }
+
+    const task = await tx.task.create({
+      data: {
+        workspaceId,
+        projectId: input.projectId,
+        title: input.title,
+        description: input.description,
+        priority: input.priority,
+        assigneeId: input.assigneeId ?? null,
+        dueDate: input.dueDate ?? null,
+      },
+      select: {
+        id: true,
+        workspaceId: true,
+        projectId: true,
+        title: true,
+        description: true,
+        status: true,
+        priority: true,
+        assigneeId: true,
+        dueDate: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    await createActivityLog(tx, {
       workspaceId,
-      projectId: input.projectId,
-      title: input.title,
-      description: input.description,
-      priority: input.priority,
-      assigneeId: input.assigneeId ?? null,
-      dueDate: input.dueDate ?? null,
-    },
-    select: {
-      id: true,
-      workspaceId: true,
-      projectId: true,
-      title: true,
-      description: true,
-      status: true,
-      priority: true,
-      assigneeId: true,
-      dueDate: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
+      actorId,
+      action: "TASK_CREATED",
+      entityType: "TASK",
+      entityId: task.id,
+      metadata: {
+        title: task.title,
+        projectId: task.projectId,
+        priority: task.priority,
+      },
+    });
 
-  return {
-    success: true as const,
-    task,
-  };
+    return {
+      success: true as const,
+      task,
+    };
+  });
 }
 
 export async function listTasks(
@@ -226,53 +243,57 @@ export async function updateTask(
 export async function updateTaskStatus(
   workspaceId: string,
   taskId: string,
+  actorId: string,
   input: UpdateTaskStatusInput,
 ) {
   return prisma.$transaction(async (tx) => {
-    const task = await tx.task.findFirst({
+    const existingTask = await tx.task.findFirst({
       where: {
         id: taskId,
         workspaceId,
         deletedAt: null,
       },
-      select: {
-        id: true,
-        status: true,
-      },
     });
 
-    if (!task) {
+    if (!existingTask) {
       return {
         success: false as const,
-        reason: "NOT_FOUND" as const,
+        reason: "TASK_NOT_FOUND" as const,
       };
     }
 
-    if (!canTransitionTaskStatus(task.status, input.status)) {
+    if (!canTransitionTaskStatus(existingTask.status, input.status)) {
       return {
         success: false as const,
-        reason: "INVALID_TRANSITION" as const,
-        currentStatus: task.status,
+        reason: "INVALID_STATUS_TRANSITION" as const,
+        currentStatus: existingTask.status,
       };
     }
 
-    const updated = await tx.task.update({
+    const updatedTask = await tx.task.update({
       where: {
-        id: task.id,
+        id: existingTask.id,
       },
       data: {
         status: input.status,
       },
-      select: {
-        id: true,
-        status: true,
-        updatedAt: true,
+    });
+
+    await createActivityLog(tx, {
+      workspaceId,
+      actorId,
+      action: "TASK_STATUS_CHANGED",
+      entityType: "TASK",
+      entityId: taskId,
+      metadata: {
+        from: existingTask.status,
+        to: updatedTask.status,
       },
     });
 
     return {
       success: true as const,
-      task: updated,
+      task: updatedTask,
     };
   });
 }
