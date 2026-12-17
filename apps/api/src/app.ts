@@ -7,6 +7,7 @@ import authRouter from "./modules/auth/auth.routes.js";
 import cookieParser from "cookie-parser";
 import { requireAuth } from "./middleware/require-auth.js";
 import workspaceRouter from "./modules/workspaces/workspace.routes.js";
+import projectRouter from "./modules/projects/project.routes.js";
 
 const app = express();
 
@@ -57,5 +58,7 @@ app.get("/api/auth/protected", requireAuth, (req, res) => {
 });
 
 app.use("/api/workspaces", workspaceRouter);
+
+app.use("/api", projectRouter);
 
 export default app;
