@@ -27,3 +27,16 @@ export const listTasksSchema = z.object({
 });
 
 export type ListTasksInput = z.infer<typeof listTasksSchema>;
+
+export const updateTaskSchema = z
+  .object({
+    title: z.string().trim().min(2).max(200).optional(),
+    description: z.string().trim().max(5000).nullable().optional(),
+    priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).optional(),
+    dueDate: z.coerce.date().nullable().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided",
+  });
+
+export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;

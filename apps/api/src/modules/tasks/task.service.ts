@@ -1,5 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
-import type { CreateTaskInput, ListTasksInput } from "./task.schema.js";
+import type { CreateTaskInput, ListTasksInput, UpdateTaskInput } from "./task.schema.js";
 
 export async function createTask(
   workspaceId: string,
@@ -178,6 +178,46 @@ export async function getTaskById(
           createdAt: true,
         },
       },
+    },
+  });
+}
+
+export async function updateTask(
+  workspaceId: string,
+  taskId: string,
+  input: UpdateTaskInput,
+) {
+  const result = await prisma.task.updateMany({
+    where: {
+      id: taskId,
+      workspaceId,
+      deletedAt: null,
+    },
+    data: input,
+  });
+
+  if (result.count === 0) {
+    return null;
+  }
+
+  return prisma.task.findFirst({
+    where: {
+      id: taskId,
+      workspaceId,
+      deletedAt: null,
+    },
+    select: {
+      id: true,
+      workspaceId: true,
+      projectId: true,
+      title: true,
+      description: true,
+      status: true,
+      priority: true,
+      assigneeId: true,
+      dueDate: true,
+      createdAt: true,
+      updatedAt: true,
     },
   });
 }
