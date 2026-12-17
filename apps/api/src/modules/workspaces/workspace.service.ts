@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma.js";
 import type { CreateWorkspaceInput } from "./workspace.schema.js";
 import type { UpdateWorkspaceInput } from "./update-workspace.schema.js";
 import type { AddWorkspaceMemberInput } from "./workspace-member.schema.js";
+import type { UpdateWorkspaceMemberRoleInput } from "./update-workspace-member-role.schema.js";
 
 function slugify(value: string): string {
   return value
@@ -278,4 +279,92 @@ export async function removeWorkspaceMember(
 
     return { status: "REMOVED" as const };
   });
+}
+
+export async function updateWorkspaceMemberRole(
+  workspaceId: string,
+  memberId: string,
+  requestingUserId: string,
+  input: UpdateWorkspaceMemberRoleInput,
+) {
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        const membership = await tx.workspaceMember.findFirst({
+          where: {
+            id: memberId,
+            workspaceId,
+          },
+          select: {
+            id: true,
+            userId: true,
+            role: true,
+          },
+        });
+
+        if (!membership) {
+          return { status: "MEMBER_NOT_FOUND" as const };
+        }
+
+        if (membership.userId === requestingUserId) {
+          return { status: "CANNOT_CHANGE_OWN_ROLE" as const };
+        }
+
+        if (membership.role === input.role) {
+          return { status: "NO_CHANGE" as const };
+        }
+
+        if (membership.role === "OWNER" && input.role === "MEMBER") {
+          const ownerCount = await tx.workspaceMember.count({
+            where: {
+              workspaceId,
+              role: "OWNER",
+            },
+          });
+
+          if (ownerCount <= 1) {
+            return { status: "LAST_OWNER" as const };
+          }
+        }
+
+        const updatedMembership = await tx.workspaceMember.update({
+          where: {
+            id: memberId,
+          },
+          data: {
+            role: input.role,
+          },
+          select: {
+            id: true,
+            role: true,
+            joinedAt: true,
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        });
+
+        return {
+          status: "UPDATED" as const,
+          membership: updatedMembership,
+        };
+      },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      },
+    );
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2034"
+    ) {
+      return { status: "CONCURRENT_MODIFICATION" as const };
+    }
+
+    throw error;
+  }
 }

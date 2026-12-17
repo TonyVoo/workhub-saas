@@ -8,10 +8,12 @@ import {
   updateWorkspace,
   listWorkspaceMembers,
   addWorkspaceMember,
-  removeWorkspaceMember
+  removeWorkspaceMember,
+  updateWorkspaceMemberRole
 } from "./workspace.service.js";
 import { updateWorkspaceSchema } from "./update-workspace.schema.js";
 import { addWorkspaceMemberSchema } from "./workspace-member.schema.js";
+import { updateWorkspaceMemberRoleSchema } from "./update-workspace-member-role.schema.js";
 
 export async function createWorkspaceController(
   req: Request,
@@ -272,6 +274,87 @@ export async function removeWorkspaceMemberController(
           data: {
             message: "Workspace member removed successfully",
           },
+        });
+    }
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateWorkspaceMemberRoleController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const workspaceId = req.params.workspaceId;
+    const memberId = req.params.memberId;
+
+    if (
+      typeof workspaceId !== "string" ||
+      !workspaceId ||
+      typeof memberId !== "string" ||
+      !memberId
+    ) {
+      return res.status(400).json({
+        error: "INVALID_ROUTE_PARAMETERS",
+      });
+    }
+
+    if (!req.user) {
+      return res.status(401).json({
+        error: "UNAUTHENTICATED",
+      });
+    }
+
+    const result = updateWorkspaceMemberRoleSchema.safeParse(req.body);
+
+    if (!result.success) {
+      return res.status(400).json({
+        error: "VALIDATION_ERROR",
+        details: result.error.issues,
+      });
+    }
+
+    const outcome = await updateWorkspaceMemberRole(
+      workspaceId,
+      memberId,
+      req.user.id,
+      result.data,
+    );
+
+    switch (outcome.status) {
+      case "MEMBER_NOT_FOUND":
+        return res.status(404).json({
+          error: "MEMBER_NOT_FOUND",
+        });
+
+      case "CANNOT_CHANGE_OWN_ROLE":
+        return res.status(409).json({
+          error: "CANNOT_CHANGE_OWN_ROLE",
+        });
+
+      case "LAST_OWNER":
+        return res.status(409).json({
+          error: "CANNOT_DEMOTE_LAST_OWNER",
+        });
+
+      case "NO_CHANGE":
+        return res.status(200).json({
+          data: {
+            message: "Member already has this role",
+          },
+        });
+
+      case "CONCURRENT_MODIFICATION":
+        return res.status(409).json({
+          error: "CONCURRENT_MODIFICATION",
+          message: "Please retry the operation",
+        });
+
+      case "UPDATED":
+        return res.status(200).json({
+          data: outcome.membership,
         });
     }
   } catch (error) {

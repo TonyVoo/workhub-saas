@@ -8,7 +8,8 @@ import {
   updateWorkspaceController,
   listWorkspaceMembersController,
   addWorkspaceMemberController ,
-  removeWorkspaceMemberController
+  removeWorkspaceMemberController,
+  updateWorkspaceMemberRoleController
 } from "./workspace.controller.js";
 import { requireWorkspaceMember } from "./workspace-access.middleware.js";
 import { requireWorkspaceOwner } from "./require-workspace-owner.middleware.js";
@@ -59,6 +60,14 @@ workspaceRouter.delete(
   requireWorkspaceMember,
   requireWorkspaceOwner,
   removeWorkspaceMemberController,
+);
+
+workspaceRouter.patch(
+  "/:workspaceId/members/:memberId/role",
+  requireAuth,
+  requireWorkspaceMember,
+  requireWorkspaceOwner,
+  updateWorkspaceMemberRoleController,
 );
 
 export default workspaceRouter;
