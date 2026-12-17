@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { assignTaskSchema, createTaskSchema, listTasksSchema, updateTaskSchema, updateTaskStatusSchema } from "./task.schema.js";
-import { assignTask, createTask, getTaskById, listTasks, updateTask, updateTaskStatus } from "./task.service.js";
+import { assignTask, createTask, getTaskById, listTasks, softDeleteTask, updateTask, updateTaskStatus } from "./task.service.js";
 
 export async function createTaskController(
   req: Request,
@@ -261,6 +261,37 @@ export async function assignTaskController(
     return res.status(200).json({
       data: result.task,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function softDeleteTaskController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { workspaceId, taskId } = req.params;
+
+    if (
+      typeof workspaceId !== "string" ||
+      typeof taskId !== "string"
+    ) {
+      return res.status(400).json({
+        error: "INVALID_ROUTE_PARAMS",
+      });
+    }
+
+    const deleted = await softDeleteTask(workspaceId, taskId);
+
+    if (!deleted) {
+      return res.status(404).json({
+        error: "TASK_NOT_FOUND",
+      });
+    }
+
+    return res.status(204).send();
   } catch (error) {
     next(error);
   }

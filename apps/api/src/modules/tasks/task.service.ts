@@ -341,3 +341,21 @@ export async function assignTask(
     };
   });
 }
+
+export async function softDeleteTask(
+  workspaceId: string,
+  taskId: string,
+) {
+  const result = await prisma.task.updateMany({
+    where: {
+      id: taskId,
+      workspaceId,
+      deletedAt: null,
+    },
+    data: {
+      deletedAt: new Date(),
+    },
+  });
+
+  return result.count > 0;
+}
