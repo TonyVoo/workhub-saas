@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { createCommentSchema, listCommentsSchema } from "./comment.schema.js";
-import { createComment, listComments } from "./comment.service.js";
+import { createComment, deleteComment, listComments } from "./comment.service.js";
 
 export async function createCommentController(
   req: Request,
@@ -97,6 +97,64 @@ export async function listCommentsController(
       data: result.items,
       pagination: result.pagination,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteCommentController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { workspaceId, taskId, commentId } = req.params;
+
+    if (
+      typeof workspaceId !== "string" ||
+      typeof taskId !== "string" ||
+      typeof commentId !== "string"
+    ) {
+      return res.status(400).json({
+        error: "INVALID_ROUTE_PARAMS",
+      });
+    }
+
+    if (!req.user) {
+      return res.status(401).json({
+        error: "UNAUTHENTICATED",
+      });
+    }
+
+    const membership = res.locals.workspaceMembership;
+
+    if (!membership) {
+      return res.status(500).json({
+        error: "WORKSPACE_MEMBERSHIP_NOT_FOUND",
+      });
+    }
+
+    const result = await deleteComment(
+      workspaceId,
+      taskId,
+      commentId,
+      req.user.id,
+      membership.role === "OWNER",
+    );
+
+    if (!result.success && result.reason === "NOT_FOUND") {
+      return res.status(404).json({
+        error: "COMMENT_NOT_FOUND",
+      });
+    }
+
+    if (!result.success && result.reason === "FORBIDDEN") {
+      return res.status(403).json({
+        error: "CANNOT_DELETE_COMMENT",
+      });
+    }
+
+    return res.status(204).send();
   } catch (error) {
     next(error);
   }

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/require-auth.js";
 import { requireWorkspaceMember } from "../workspaces/workspace-access.middleware.js";
-import { createCommentController, listCommentsController } from "./comment.controller.js";
+import { createCommentController, deleteCommentController, listCommentsController } from "./comment.controller.js";
 
 const commentRouter = Router();
 
@@ -17,6 +17,13 @@ commentRouter.get(
   requireAuth,
   requireWorkspaceMember,
   listCommentsController,
+);
+
+commentRouter.delete(
+  "/workspaces/:workspaceId/tasks/:taskId/comments/:commentId",
+  requireAuth,
+  requireWorkspaceMember,
+  deleteCommentController,
 );
 
 export default commentRouter;

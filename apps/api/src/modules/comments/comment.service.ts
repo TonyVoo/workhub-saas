@@ -115,3 +115,52 @@ export async function listComments(
     },
   };
 }
+
+export async function deleteComment(
+  workspaceId: string,
+  taskId: string,
+  commentId: string,
+  requestingUserId: string,
+  isWorkspaceOwner: boolean,
+) {
+  const comment = await prisma.comment.findFirst({
+    where: {
+      id: commentId,
+      taskId,
+      task: {
+        workspaceId,
+        deletedAt: null,
+      },
+    },
+    select: {
+      id: true,
+      authorId: true,
+    },
+  });
+
+  if (!comment) {
+    return {
+      success: false as const,
+      reason: "NOT_FOUND" as const,
+    };
+  }
+
+  const isAuthor = comment.authorId === requestingUserId;
+
+  if (!isAuthor && !isWorkspaceOwner) {
+    return {
+      success: false as const,
+      reason: "FORBIDDEN" as const,
+    };
+  }
+
+  await prisma.comment.delete({
+    where: {
+      id: comment.id,
+    },
+  });
+
+  return {
+    success: true as const,
+  };
+}
