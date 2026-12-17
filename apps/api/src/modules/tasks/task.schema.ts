@@ -40,3 +40,16 @@ export const updateTaskSchema = z
   });
 
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
+
+export const updateTaskStatusSchema = z.object({
+  status: z.enum([
+    "TODO",
+    "IN_PROGRESS",
+    "IN_REVIEW",
+    "DONE",
+  ]),
+});
+
+export type UpdateTaskStatusInput = z.infer<
+  typeof updateTaskStatusSchema
+>;

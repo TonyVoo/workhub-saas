@@ -1,5 +1,6 @@
 import { prisma } from "../../lib/prisma.js";
-import type { CreateTaskInput, ListTasksInput, UpdateTaskInput } from "./task.schema.js";
+import { canTransitionTaskStatus } from "./task-status.js";
+import type { CreateTaskInput, ListTasksInput, UpdateTaskInput, UpdateTaskStatusInput } from "./task.schema.js";
 
 export async function createTask(
   workspaceId: string,
@@ -219,5 +220,59 @@ export async function updateTask(
       createdAt: true,
       updatedAt: true,
     },
+  });
+}
+
+export async function updateTaskStatus(
+  workspaceId: string,
+  taskId: string,
+  input: UpdateTaskStatusInput,
+) {
+  return prisma.$transaction(async (tx) => {
+    const task = await tx.task.findFirst({
+      where: {
+        id: taskId,
+        workspaceId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        status: true,
+      },
+    });
+
+    if (!task) {
+      return {
+        success: false as const,
+        reason: "NOT_FOUND" as const,
+      };
+    }
+
+    if (!canTransitionTaskStatus(task.status, input.status)) {
+      return {
+        success: false as const,
+        reason: "INVALID_TRANSITION" as const,
+        currentStatus: task.status,
+      };
+    }
+
+    const updated = await tx.task.update({
+      where: {
+        id: task.id,
+      },
+      data: {
+        status: input.status,
+      },
+      select: {
+        id: true,
+        status: true,
+        updatedAt: true,
+      },
+    });
+
+    return {
+      success: true as const,
+      task: updated,
+    };
   });
 }
