@@ -65,3 +65,28 @@ export async function listProjects(
     },
   };
 }
+
+export async function getProjectById(
+  workspaceId: string,
+  projectId: string,
+) {
+  return prisma.project.findFirst({
+    where: {
+      id: projectId,
+      workspaceId,
+    },
+    select: {
+      id: true,
+      workspaceId: true,
+      name: true,
+      description: true,
+      createdAt: true,
+      updatedAt: true,
+      _count: {
+        select: {
+          tasks: true,
+        },
+      },
+    },
+  });
+}
