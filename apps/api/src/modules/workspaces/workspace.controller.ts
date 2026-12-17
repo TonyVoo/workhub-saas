@@ -7,7 +7,8 @@ import {
   getWorkspaceById, 
   updateWorkspace,
   listWorkspaceMembers,
-  addWorkspaceMember
+  addWorkspaceMember,
+  removeWorkspaceMember
 } from "./workspace.service.js";
 import { updateWorkspaceSchema } from "./update-workspace.schema.js";
 import { addWorkspaceMemberSchema } from "./workspace-member.schema.js";
@@ -208,6 +209,72 @@ export async function addWorkspaceMemberController(
       });
     }
 
+    return next(error);
+  }
+}
+
+export async function removeWorkspaceMemberController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const workspaceId = req.params.workspaceId;
+    const memberId = req.params.memberId;
+
+    if (
+      typeof workspaceId !== "string" ||
+      !workspaceId ||
+      typeof memberId !== "string" ||
+      !memberId
+    ) {
+      return res.status(400).json({
+        error: "INVALID_ROUTE_PARAMETERS",
+      });
+    }
+
+    if (!req.user) {
+      return res.status(401).json({
+        error: "UNAUTHENTICATED",
+      });
+    }
+
+    const outcome = await removeWorkspaceMember(
+      workspaceId,
+      memberId,
+      req.user.id,
+    );
+
+    switch (outcome.status) {
+      case "MEMBER_NOT_FOUND":
+        return res.status(404).json({
+          error: "MEMBER_NOT_FOUND",
+        });
+
+      case "CANNOT_REMOVE_SELF":
+        return res.status(409).json({
+          error: "CANNOT_REMOVE_SELF",
+        });
+
+      case "LAST_OWNER":
+        return res.status(409).json({
+          error: "CANNOT_REMOVE_LAST_OWNER",
+        });
+
+      case "HAS_ASSIGNED_TASKS":
+        return res.status(409).json({
+          error: "MEMBER_HAS_ASSIGNED_TASKS",
+          assignedTaskCount: outcome.assignedTaskCount,
+        });
+
+      case "REMOVED":
+        return res.status(200).json({
+          data: {
+            message: "Workspace member removed successfully",
+          },
+        });
+    }
+  } catch (error) {
     return next(error);
   }
 }

@@ -215,3 +215,67 @@ export async function addWorkspaceMember(
     throw error;
   }
 }
+
+export async function removeWorkspaceMember(
+  workspaceId: string,
+  memberId: string,
+  requestingUserId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const membership = await tx.workspaceMember.findFirst({
+      where: {
+        id: memberId,
+        workspaceId,
+      },
+      select: {
+        id: true,
+        userId: true,
+        role: true,
+      },
+    });
+
+    if (!membership) {
+      return { status: "MEMBER_NOT_FOUND" as const };
+    }
+
+    if (membership.userId === requestingUserId) {
+      return { status: "CANNOT_REMOVE_SELF" as const };
+    }
+
+    if (membership.role === "OWNER") {
+      const ownerCount = await tx.workspaceMember.count({
+        where: {
+          workspaceId,
+          role: "OWNER",
+        },
+      });
+
+      if (ownerCount <= 1) {
+        return { status: "LAST_OWNER" as const };
+      }
+    }
+
+    const assignedTaskCount = await tx.task.count({
+      where: {
+        workspaceId,
+        assigneeId: memberId,
+        deletedAt: null,
+      },
+    });
+
+    if (assignedTaskCount > 0) {
+      return {
+        status: "HAS_ASSIGNED_TASKS" as const,
+        assignedTaskCount,
+      };
+    }
+
+    await tx.workspaceMember.delete({
+      where: {
+        id: memberId,
+      },
+    });
+
+    return { status: "REMOVED" as const };
+  });
+}
