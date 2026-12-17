@@ -12,3 +12,18 @@ export const createTaskSchema = z.object({
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
+
+export const listTasksSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+  projectId: z.string().uuid().optional(),
+  status: z
+    .enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"])
+    .optional(),
+  priority: z
+    .enum(["LOW", "MEDIUM", "HIGH", "URGENT"])
+    .optional(),
+  assigneeId: z.string().uuid().optional(),
+});
+
+export type ListTasksInput = z.infer<typeof listTasksSchema>;

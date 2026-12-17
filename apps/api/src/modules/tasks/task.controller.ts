@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { createTaskSchema } from "./task.schema.js";
-import { createTask } from "./task.service.js";
+import { createTaskSchema, listTasksSchema } from "./task.schema.js";
+import { createTask, listTasks } from "./task.service.js";
 
 export async function createTaskController(
   req: Request,
@@ -41,6 +41,40 @@ export async function createTaskController(
 
     return res.status(201).json({
       data: result.task,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function listTasksController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { workspaceId } = req.params;
+
+    if (typeof workspaceId !== "string") {
+      return res.status(400).json({
+        error: "INVALID_WORKSPACE_ID",
+      });
+    }
+
+    const parsed = listTasksSchema.safeParse(req.query);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "VALIDATION_ERROR",
+        details: parsed.error.issues,
+      });
+    }
+
+    const result = await listTasks(workspaceId, parsed.data);
+
+    return res.status(200).json({
+      data: result.items,
+      pagination: result.pagination,
     });
   } catch (error) {
     next(error);

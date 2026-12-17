@@ -1,5 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
-import type { CreateTaskInput } from "./task.schema.js";
+import type { CreateTaskInput, ListTasksInput } from "./task.schema.js";
 
 export async function createTask(
   workspaceId: string,
@@ -69,5 +69,56 @@ export async function createTask(
   return {
     success: true as const,
     task,
+  };
+}
+
+export async function listTasks(
+  workspaceId: string,
+  input: ListTasksInput,
+) {
+  const { page, limit, projectId, status, priority, assigneeId } = input;
+
+  const where = {
+    workspaceId,
+    deletedAt: null,
+    ...(projectId && { projectId }),
+    ...(status && { status }),
+    ...(priority && { priority }),
+    ...(assigneeId && { assigneeId }),
+  };
+
+  const [items, total] = await prisma.$transaction([
+    prisma.task.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: {
+        createdAt: "desc",
+      },
+      select: {
+        id: true,
+        workspaceId: true,
+        projectId: true,
+        title: true,
+        description: true,
+        status: true,
+        priority: true,
+        assigneeId: true,
+        dueDate: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.task.count({ where }),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
   };
 }
