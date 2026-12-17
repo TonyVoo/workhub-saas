@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
+import { createActivityLog } from "../activity/activity.service.js";
 import { CreateCommentInput, ListCommentsInput } from "./comment.schema.js";
 
 export async function createComment(
@@ -7,51 +8,65 @@ export async function createComment(
   authorId: string,
   input: CreateCommentInput,
 ) {
-  const task = await prisma.task.findFirst({
-    where: {
-      id: taskId,
-      workspaceId,
-      deletedAt: null,
-    },
-    select: {
-      id: true,
-    },
-  });
+  return prisma.$transaction(async (tx) => {
+    const task = await tx.task.findFirst({
+      where: {
+        id: taskId,
+        workspaceId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
 
-  if (!task) {
-    return {
-      success: false as const,
-      reason: "TASK_NOT_FOUND" as const,
-    };
-  }
+    if (!task) {
+      return {
+        success: false as const,
+        reason: "TASK_NOT_FOUND" as const,
+      };
+    }
 
-  const comment = await prisma.comment.create({
-    data: {
-      taskId,
-      authorId,
-      content: input.content,
-    },
-    select: {
-      id: true,
-      taskId: true,
-      authorId: true,
-      content: true,
-      createdAt: true,
-      updatedAt: true,
-      author: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
+    const comment = await tx.comment.create({
+      data: {
+        taskId,
+        authorId,
+        content: input.content,
+      },
+      select: {
+        id: true,
+        taskId: true,
+        authorId: true,
+        content: true,
+        createdAt: true,
+        updatedAt: true,
+        author: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
         },
       },
-    },
-  });
+    });
 
-  return {
-    success: true as const,
-    comment,
-  };
+    await createActivityLog(tx, {
+      workspaceId,
+      actorId: authorId,
+      action: "COMMENT_CREATED",
+      entityType: "COMMENT",
+      entityId: comment.id,
+      metadata: {
+        taskId,
+        commentId: comment.id,
+      },
+    });
+
+    return {
+      success: true as const,
+      comment,
+    };
+  });
 }
 
 export async function listComments(
@@ -123,44 +138,57 @@ export async function deleteComment(
   requestingUserId: string,
   isWorkspaceOwner: boolean,
 ) {
-  const comment = await prisma.comment.findFirst({
-    where: {
-      id: commentId,
-      taskId,
-      task: {
-        workspaceId,
-        deletedAt: null,
+  return prisma.$transaction(async (tx) => {
+    const comment = await tx.comment.findFirst({
+      where: {
+        id: commentId,
+        taskId,
+        task: {
+          workspaceId,
+          deletedAt: null,
+        },
       },
-    },
-    select: {
-      id: true,
-      authorId: true,
-    },
-  });
+      select: {
+        id: true,
+        authorId: true,
+      },
+    });
 
-  if (!comment) {
+    if (!comment) {
+      return {
+        success: false as const,
+        reason: "NOT_FOUND" as const,
+      };
+    }
+
+    const isAuthor = comment.authorId === requestingUserId;
+
+    if (!isAuthor && !isWorkspaceOwner) {
+      return {
+        success: false as const,
+        reason: "FORBIDDEN" as const,
+      };
+    }
+
+    await tx.comment.delete({
+      where: {
+        id: comment.id,
+      },
+    });
+
+    await createActivityLog(tx, {
+      workspaceId,
+      actorId: requestingUserId,
+      action: "COMMENT_DELETED",
+      entityType: "COMMENT",
+      entityId: commentId,
+      metadata: {
+        taskId,
+      },
+    });
+
     return {
-      success: false as const,
-      reason: "NOT_FOUND" as const,
+      success: true as const,
     };
-  }
-
-  const isAuthor = comment.authorId === requestingUserId;
-
-  if (!isAuthor && !isWorkspaceOwner) {
-    return {
-      success: false as const,
-      reason: "FORBIDDEN" as const,
-    };
-  }
-
-  await prisma.comment.delete({
-    where: {
-      id: comment.id,
-    },
   });
-
-  return {
-    success: true as const,
-  };
 }

@@ -203,40 +203,47 @@ export async function getTaskById(
 export async function updateTask(
   workspaceId: string,
   taskId: string,
+  actorId: string,
   input: UpdateTaskInput,
 ) {
-  const result = await prisma.task.updateMany({
-    where: {
-      id: taskId,
-      workspaceId,
-      deletedAt: null,
-    },
-    data: input,
-  });
+  return prisma.$transaction(async (tx) => {
+    const existingTask = await tx.task.findFirst({
+      where: {
+        id: taskId,
+        workspaceId,
+        deletedAt: null,
+      },
+    });
 
-  if (result.count === 0) {
-    return null;
-  }
+    if (!existingTask) {
+      return {
+        success: false as const,
+        reason: "TASK_NOT_FOUND" as const,
+      };
+    }
 
-  return prisma.task.findFirst({
-    where: {
-      id: taskId,
+    const updatedTask = await tx.task.update({
+      where: {
+        id: existingTask.id,
+      },
+      data: input,
+    });
+
+    await createActivityLog(tx, {
       workspaceId,
-      deletedAt: null,
-    },
-    select: {
-      id: true,
-      workspaceId: true,
-      projectId: true,
-      title: true,
-      description: true,
-      status: true,
-      priority: true,
-      assigneeId: true,
-      dueDate: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+      actorId,
+      action: "TASK_UPDATED",
+      entityType: "TASK",
+      entityId: taskId,
+      metadata: {
+        changes: input,
+      },
+    });
+
+    return {
+      success: true as const,
+      task: updatedTask,
+    };
   });
 }
 
@@ -272,7 +279,7 @@ export async function updateTaskStatus(
 
     const updatedTask = await tx.task.update({
       where: {
-        id: existingTask.id,
+        id: taskId,
       },
       data: {
         status: input.status,
@@ -282,12 +289,12 @@ export async function updateTaskStatus(
     await createActivityLog(tx, {
       workspaceId,
       actorId,
-      action: "TASK_STATUS_CHANGED",
+      action: "TASK_ASSIGNED",
       entityType: "TASK",
       entityId: taskId,
       metadata: {
-        from: existingTask.status,
-        to: updatedTask.status,
+        previousAssigneeId: existingTask.assigneeId,
+        newAssigneeId: updatedTask.assigneeId,
       },
     });
 
@@ -366,17 +373,46 @@ export async function assignTask(
 export async function softDeleteTask(
   workspaceId: string,
   taskId: string,
+  actorId: string,
 ) {
-  const result = await prisma.task.updateMany({
-    where: {
-      id: taskId,
-      workspaceId,
-      deletedAt: null,
-    },
-    data: {
-      deletedAt: new Date(),
-    },
-  });
+  return prisma.$transaction(async (tx) => {
+    const existingTask = await tx.task.findFirst({
+      where: {
+        id: taskId,
+        workspaceId,
+        deletedAt: null,
+      },
+    });
 
-  return result.count > 0;
+    if (!existingTask) {
+      return {
+        success: false as const,
+        reason: "TASK_NOT_FOUND" as const,
+      };
+    }
+
+    await tx.task.update({
+      where: {
+        id: taskId,
+      },
+      data: {
+        deletedAt: new Date(),
+      },
+    });
+
+    await createActivityLog(tx, {
+      workspaceId,
+      actorId,
+      action: "TASK_DELETED",
+      entityType: "TASK",
+      entityId: taskId,
+      metadata: {
+        title: existingTask.title,
+      },
+    });
+
+    return {
+      success: true as const,
+    };
+  });
 }

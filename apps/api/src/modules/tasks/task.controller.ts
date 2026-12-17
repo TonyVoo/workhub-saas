@@ -150,9 +150,16 @@ export async function updateTaskController(
       });
     }
 
+    if (!req.user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
     const task = await updateTask(
       workspaceId,
       taskId,
+      req.user.id,
       parsed.data,
     );
 
@@ -304,7 +311,13 @@ export async function softDeleteTaskController(
       });
     }
 
-    const deleted = await softDeleteTask(workspaceId, taskId);
+    if (!req.user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    const deleted = await softDeleteTask(workspaceId, taskId, req.user.id);
 
     if (!deleted) {
       return res.status(404).json({
