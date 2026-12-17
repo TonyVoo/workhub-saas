@@ -122,3 +122,62 @@ export async function listTasks(
     },
   };
 }
+
+export async function getTaskById(
+  workspaceId: string,
+  taskId: string,
+) {
+  return prisma.task.findFirst({
+    where: {
+      id: taskId,
+      workspaceId,
+      deletedAt: null,
+    },
+    select: {
+      id: true,
+      workspaceId: true,
+      projectId: true,
+      title: true,
+      description: true,
+      status: true,
+      priority: true,
+      assigneeId: true,
+      dueDate: true,
+      createdAt: true,
+      updatedAt: true,
+
+      project: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+
+      assignee: {
+        select: {
+          id: true,
+          role: true,
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+        },
+      },
+
+      comments: {
+        orderBy: {
+          createdAt: "asc",
+        },
+        select: {
+          id: true,
+          content: true,
+          authorId: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
+}

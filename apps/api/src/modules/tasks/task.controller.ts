@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { createTaskSchema, listTasksSchema } from "./task.schema.js";
-import { createTask, listTasks } from "./task.service.js";
+import { createTask, getTaskById, listTasks } from "./task.service.js";
 
 export async function createTaskController(
   req: Request,
@@ -75,6 +75,39 @@ export async function listTasksController(
     return res.status(200).json({
       data: result.items,
       pagination: result.pagination,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getTaskByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { workspaceId, taskId } = req.params;
+
+    if (
+      typeof workspaceId !== "string" ||
+      typeof taskId !== "string"
+    ) {
+      return res.status(400).json({
+        error: "INVALID_ROUTE_PARAMS",
+      });
+    }
+
+    const task = await getTaskById(workspaceId, taskId);
+
+    if (!task) {
+      return res.status(404).json({
+        error: "TASK_NOT_FOUND",
+      });
+    }
+
+    return res.status(200).json({
+      data: task,
     });
   } catch (error) {
     next(error);
