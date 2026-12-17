@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { createTaskSchema, listTasksSchema, updateTaskSchema, updateTaskStatusSchema } from "./task.schema.js";
-import { createTask, getTaskById, listTasks, updateTask, updateTaskStatus } from "./task.service.js";
+import { assignTaskSchema, createTaskSchema, listTasksSchema, updateTaskSchema, updateTaskStatusSchema } from "./task.schema.js";
+import { assignTask, createTask, getTaskById, listTasks, updateTask, updateTaskStatus } from "./task.service.js";
 
 export async function createTaskController(
   req: Request,
@@ -203,6 +203,58 @@ export async function updateTaskStatusController(
         error: "INVALID_STATUS_TRANSITION",
         currentStatus: result.currentStatus,
         requestedStatus: parsed.data.status,
+      });
+    }
+
+    return res.status(200).json({
+      data: result.task,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function assignTaskController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { workspaceId, taskId } = req.params;
+
+    if (
+      typeof workspaceId !== "string" ||
+      typeof taskId !== "string"
+    ) {
+      return res.status(400).json({
+        error: "INVALID_ROUTE_PARAMS",
+      });
+    }
+
+    const parsed = assignTaskSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "VALIDATION_ERROR",
+        details: parsed.error.issues,
+      });
+    }
+
+    const result = await assignTask(
+      workspaceId,
+      taskId,
+      parsed.data,
+    );
+
+    if (!result.success) {
+      if (result.reason === "TASK_NOT_FOUND") {
+        return res.status(404).json({
+          error: "TASK_NOT_FOUND",
+        });
+      }
+
+      return res.status(404).json({
+        error: "ASSIGNEE_NOT_FOUND",
       });
     }
 

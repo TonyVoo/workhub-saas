@@ -53,3 +53,9 @@ export const updateTaskStatusSchema = z.object({
 export type UpdateTaskStatusInput = z.infer<
   typeof updateTaskStatusSchema
 >;
+
+export const assignTaskSchema = z.object({
+  assigneeId: z.string().uuid().nullable(),
+});
+
+export type AssignTaskInput = z.infer<typeof assignTaskSchema>;

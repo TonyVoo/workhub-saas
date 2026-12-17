@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/prisma.js";
 import { canTransitionTaskStatus } from "./task-status.js";
-import type { CreateTaskInput, ListTasksInput, UpdateTaskInput, UpdateTaskStatusInput } from "./task.schema.js";
+import type { AssignTaskInput, CreateTaskInput, ListTasksInput, UpdateTaskInput, UpdateTaskStatusInput } from "./task.schema.js";
 
 export async function createTask(
   workspaceId: string,
@@ -273,6 +273,71 @@ export async function updateTaskStatus(
     return {
       success: true as const,
       task: updated,
+    };
+  });
+}
+
+export async function assignTask(
+  workspaceId: string,
+  taskId: string,
+  input: AssignTaskInput,
+) {
+  return prisma.$transaction(async (tx) => {
+    const task = await tx.task.findFirst({
+      where: {
+        id: taskId,
+        workspaceId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!task) {
+      return {
+        success: false as const,
+        reason: "TASK_NOT_FOUND" as const,
+      };
+    }
+
+    if (input.assigneeId !== null) {
+      const membership = await tx.workspaceMember.findFirst({
+        where: {
+          id: input.assigneeId,
+          workspaceId,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!membership) {
+        return {
+          success: false as const,
+          reason: "ASSIGNEE_NOT_FOUND" as const,
+        };
+      }
+    }
+
+    const updatedTask = await tx.task.update({
+      where: {
+        id: task.id,
+      },
+      data: {
+        assigneeId: input.assigneeId,
+      },
+      select: {
+        id: true,
+        title: true,
+        assigneeId: true,
+        updatedAt: true,
+      },
+    });
+
+    return {
+      success: true as const,
+      task: updatedTask,
     };
   });
 }

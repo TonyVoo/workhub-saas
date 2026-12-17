@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/require-auth.js";
 import { requireWorkspaceMember } from "../workspaces/workspace-access.middleware.js";
-import { createTaskController, getTaskByIdController, listTasksController, updateTaskController, updateTaskStatusController } from "./task.controller.js";
+import { assignTaskController, createTaskController, getTaskByIdController, listTasksController, updateTaskController, updateTaskStatusController } from "./task.controller.js";
 
 const taskRouter = Router();
 
@@ -38,6 +38,13 @@ taskRouter.patch(
   requireAuth,
   requireWorkspaceMember,
   updateTaskStatusController,
+);
+
+taskRouter.patch(
+  "/workspaces/:workspaceId/tasks/:taskId/assignee",
+  requireAuth,
+  requireWorkspaceMember,
+  assignTaskController,
 );
 
 export default taskRouter;
