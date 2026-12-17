@@ -9,6 +9,7 @@ import { requireAuth } from "./middleware/require-auth.js";
 import workspaceRouter from "./modules/workspaces/workspace.routes.js";
 import projectRouter from "./modules/projects/project.routes.js";
 import taskRouter from "./modules/tasks/task.routes.js";
+import commentRouter from "./modules/comments/comment.routes.js";
 
 const app = express();
 
@@ -63,5 +64,7 @@ app.use("/api/workspaces", workspaceRouter);
 app.use("/api", projectRouter);
 
 app.use("/api", taskRouter);
+
+app.use("/api", commentRouter);
 
 export default app;
