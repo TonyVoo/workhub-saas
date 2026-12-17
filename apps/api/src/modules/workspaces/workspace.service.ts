@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma.js";
 import type { CreateWorkspaceInput } from "./workspace.schema.js";
 import type { UpdateWorkspaceInput } from "./update-workspace.schema.js";
+import type { AddWorkspaceMemberInput } from "./workspace-member.schema.js";
 
 function slugify(value: string): string {
   return value
@@ -141,4 +142,76 @@ export async function updateWorkspace(
       updatedAt: true,
     },
   })
+}
+
+export async function listWorkspaceMembers(workspaceId: string) {
+  return prisma.workspaceMember.findMany({
+    where: {
+      workspaceId,
+    },
+    select: {
+      id: true,
+      role: true,
+      joinedAt: true,
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: {
+      joinedAt: "asc",
+    },
+  });
+}
+
+export async function addWorkspaceMember(
+  workspaceId: string,
+  input: AddWorkspaceMemberInput,
+) {
+  const user = await prisma.user.findUnique({
+    where: {
+      email: input.email,
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!user) {
+    throw new Error("USER_NOT_FOUND");
+  }
+
+  try {
+    return await prisma.workspaceMember.create({
+      data: {
+        workspaceId,
+        userId: user.id,
+        role: "MEMBER",
+      },
+      select: {
+        id: true,
+        role: true,
+        joinedAt: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      throw new Error("USER_ALREADY_MEMBER");
+    }
+
+    throw error;
+  }
 }

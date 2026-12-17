@@ -5,7 +5,9 @@ import {
   listWorkspacesController, 
   createWorkspaceController, 
   getWorkspaceController, 
-  updateWorkspaceController 
+  updateWorkspaceController,
+  listWorkspaceMembersController,
+  addWorkspaceMemberController 
 } from "./workspace.controller.js";
 import { requireWorkspaceMember } from "./workspace-access.middleware.js";
 import { requireWorkspaceOwner } from "./require-workspace-owner.middleware.js";
@@ -34,5 +36,20 @@ workspaceRouter.patch(
   requireWorkspaceOwner,
   updateWorkspaceController,
 )
+
+workspaceRouter.get(
+  "/:workspaceId/members",
+  requireAuth,
+  requireWorkspaceMember,
+  listWorkspaceMembersController,
+);
+
+workspaceRouter.post(
+  "/:workspaceId/members",
+  requireAuth,
+  requireWorkspaceMember,
+  requireWorkspaceOwner,
+  addWorkspaceMemberController,
+);
 
 export default workspaceRouter;
