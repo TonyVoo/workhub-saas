@@ -1,5 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
-import type { CreateProjectInput } from "./project.schema.js";
+import type { CreateProjectInput, ListProjectsInput } from "./project.schema.js";
 
 export async function createProject(
   workspaceId: string,
@@ -20,4 +20,48 @@ export async function createProject(
       updatedAt: true,
     },
   });
+}
+
+export async function listProjects(
+  workspaceId: string,
+  input: ListProjectsInput,
+) {
+  const { page, limit } = input;
+  const skip = (page - 1) * limit;
+
+  const [projects, total] = await prisma.$transaction([
+    prisma.project.findMany({
+      where: {
+        workspaceId,
+      },
+      select: {
+        id: true,
+        workspaceId: true,
+        name: true,
+        description: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      skip,
+      take: limit,
+    }),
+    prisma.project.count({
+      where: {
+        workspaceId,
+      },
+    }),
+  ]);
+
+  return {
+    items: projects,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
 }

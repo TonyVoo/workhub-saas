@@ -8,3 +8,12 @@ export const createProjectSchema = z.object({
 export type CreateProjectInput = z.infer<
   typeof createProjectSchema
 >;
+
+export const listProjectsSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
+export type ListProjectsInput = z.infer<
+  typeof listProjectsSchema
+>;
