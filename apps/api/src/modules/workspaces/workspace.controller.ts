@@ -1,7 +1,7 @@
 
 import type { Request, Response, NextFunction } from "express";
 import { createWorkspaceSchema } from "./workspace.schema.js";
-import { listUserWorkspaces, createWorkspace } from "./workspace.service.js";
+import { listUserWorkspaces, createWorkspace, getWorkspaceById } from "./workspace.service.js";
 
 export async function createWorkspaceController(
   req: Request,
@@ -53,6 +53,39 @@ export async function listWorkspacesController(
 
     return res.status(200).json({
       data: workspaces,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getWorkspaceController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const workspaceId = req.params.workspaceId;
+
+    if (typeof workspaceId !== "string" || !workspaceId) {
+      return res.status(400).json({
+        error: "WORKSPACE_ID_REQUIRED",
+      });
+    }
+
+    const workspace = await getWorkspaceById(workspaceId);
+
+    if (!workspace) {
+      return res.status(404).json({
+        error: "WORKSPACE_NOT_FOUND",
+      });
+    }
+
+    return res.status(200).json({
+      data: {
+        ...workspace,
+        role: res.locals.workspaceMembership.role,
+      },
     });
   } catch (error) {
     return next(error);

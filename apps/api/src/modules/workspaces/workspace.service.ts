@@ -106,3 +106,18 @@ export async function listUserWorkspaces(userId: string) {
     })),
   );
 }
+
+export async function getWorkspaceById(workspaceId: string) {
+  return prisma.workspace.findUnique({
+    where: {
+      id: workspaceId,
+    },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+}
